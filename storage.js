@@ -1,0 +1,1 @@
+const KEY='chem-constructor-v1';export function read(){try{return JSON.parse(localStorage.getItem(KEY))||{active:null,history:[]}}catch{return{active:null,history:[]}}}export function write(data){try{localStorage.setItem(KEY,JSON.stringify(data));return true}catch{return false}}

@@ -1,0 +1,5 @@
+import{parse}from './parser.js';import{banks}from './bank.js';
+export const defaults={level:1,count:10,stages:[1,2,3,4],hints:true,formulas:[]};
+export function validate(x){if(!x||!['all','1','2','3','4','5','6'].includes(String(x.level)))throw Error('Неверный уровень.');if(![5,10,15,20].includes(+x.count))throw Error('Выберите 5, 10, 15 или 20 заданий.');if(!Array.isArray(x.stages)||!x.stages.length||x.stages.some(s=>![1,2,3,4].includes(s)))throw Error('Включите хотя бы один этап.');let formulas=[...new Set((x.formulas||[]).map(f=>parse(f).formula))];if(formulas.length&&formulas.length<x.count)throw Error(`Выбрано ${formulas.length} формул. Добавьте до ${x.count} или уменьшите количество заданий.`);return{level:x.level,count:+x.count,stages:[...new Set(x.stages)].sort(),hints:!!x.hints,formulas}}
+export function fromURL(){if(!location.hash.startsWith('#training='))return null;return validate(JSON.parse(decodeURIComponent(location.hash.slice(10))))}
+export function link(settings){return location.href.split('#')[0]+'#training='+encodeURIComponent(JSON.stringify(validate(settings)))}
