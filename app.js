@@ -1,4 +1,4 @@
-import {periodic,calculations,solution,hintText,solutionText,fractionTaskHeading} from './training-ui.js';
+import {periodic,calculations,solution,hintText,solutionText,fractionTaskHeading,symbolicPreview} from './training-ui.js';
 import{E,fmt}from './elements.js';import{parse,formulaHTML as F,molecular}from './parser.js';import{banks,titles,shuffle}from './bank.js';import{read,write}from './storage.js';import{create,submit,stats,skills,first,stages,recommendations,modules,helpNames,taskStages}from './game.js';import{defaults,fromURL,link,validate}from './teacher.js';import{pdf,csv}from './reports.js';
 const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));let db=read(),screen='home',view=null,feedback=null,linked=null,settings={...defaults},lastTick=Date.now();try{linked=fromURL();if(linked)settings=linked}catch(e){setTimeout(()=>notify('Ссылка содержит ошибку: '+e.message),50)}
 function save(){if(!write(db))notify('Не удалось сохранить данные. Скачайте отчёт: хранилище браузера недоступно или заполнено.')}function notify(text){$('#notice').textContent=text;setTimeout(()=>$('#notice').textContent='',6000)}const current=()=>db.active?.tasks[db.active.index];const count=parts=>parts.reduce((a,p)=>(a[p.s]=(a[p.s]||0)+1,a),{});const seconds=n=>`${Math.floor(n/60)}:${String(Math.floor(n%60)).padStart(2,'0')}`;
@@ -37,7 +37,10 @@ function bindMath(){
   const t=current();let active=null;
   document.querySelectorAll('.math-input').forEach(input=>{
     input.onfocus=()=>active=input;
-    if(input.dataset.fraction)input.oninput=()=>{const v=t.answers[6]??={};v[input.dataset.fraction]=input.value;v.formula=`(${v.numerator||''})/(${v.denominator||''})`;save()};
+    const preview=input.closest('.expression-builder')?.querySelector('.formula-preview');
+    if(preview){const update=()=>{preview.innerHTML=symbolicPreview(input.value);preview.hidden=!preview.innerHTML};input.addEventListener('input',update);update();}
+
+    if(input.dataset.fraction)input.oninput=()=>{const v=t.answers[6]??={};v[input.dataset.fraction]=input.value;v.formula=`(${v.numerator||''})/(${v.denominator||''})${v.suffix||''}`;save()};
     input.ondragover=e=>e.preventDefault();input.ondrop=e=>{e.preventDefault();active=input;const token=e.dataTransfer.getData('text/math');if(token)insert(token)};
   });
   function insert(text){const input=active?.isConnected?active:document.querySelector('.math-input');if(!input)return;active=input;const start=input.selectionStart??input.value.length,end=input.selectionEnd??start;if(input.value.length-end+start+text.length>1200)return;input.setRangeText(text,start,end,'end');input.focus();input.dispatchEvent(new Event('input',{bubbles:true}));}

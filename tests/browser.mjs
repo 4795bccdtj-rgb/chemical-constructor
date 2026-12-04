@@ -56,11 +56,31 @@ async function run(formula,help,viewport,topic='fraction'){
     const wrong=t.parts.findIndex(p=>p.s!==target);await page.locator(`[data-select="${wrong}"]`).click();await check(page);await stage(page,5);assert.ok((await page.locator('#feedback').textContent()).includes('элемента'));await page.locator(`[data-select="${wrong}"]`).click();
     for(let j=0;j<t.parts.length;j++)if(t.parts[j].s===target)await page.locator(`[data-select="${j}"]`).click();
     await check(page);await stage(page,6);await assertFractionTask(page,formula,target);
+    const glossary=page.locator('.notation-reference');
+    const hintsBefore=(await state(page)).active.tasks[0].hints;
+    await glossary.scrollIntoViewIfNeeded();assert.equal(await glossary.isVisible(),true);
+    assert.equal(await glossary.locator('h3').textContent(),'Что означают обозначения?');
+    assert.deepEqual(await glossary.locator('dt').allTextContents(),['Ar','Mr','N','ω']);
+    assert.ok(!(await glossary.textContent()).includes('числитель'));assert.ok(!(await glossary.textContent()).includes('знаменатель'));
+    assert.deepEqual((await state(page)).active.tasks[0].hints,hintsBefore,'справочник не считается подсказкой');
     if(help==='learning'){
-      assert.equal(await page.locator('[data-fraction=numerator]').inputValue(),'');await page.locator('[data-fraction=numerator]').click();
+      for(const region of ['numerator','denominator','suffix'])assert.equal(await page.locator(`[data-fraction=${region}]`).inputValue(),'');
+      const fraction=await page.locator('.fraction-frame').boundingBox(),tail=await page.locator('[data-fraction=suffix]').boundingBox();
+      assert.ok(tail.x>=fraction.x+fraction.width,'внешняя часть справа от дроби');assert.ok(tail.y>=fraction.y&&tail.y+tail.height<=fraction.y+fraction.height,'дробь сохраняет вертикальную структуру');
+      await page.locator('[data-fraction=numerator]').click();
       if(viewport.width>=600)await page.locator('[data-token=Ar]').dragTo(page.locator('[data-fraction=numerator]'));else await page.locator('[data-token=Ar]').click();
-      for(const token of ['×','N','×','100%'])await page.locator(`[data-token="${token}"]`).click();await page.locator('[data-fraction=denominator]').click();await page.locator('[data-token=Mr]').click();
-    }else{assert.equal(await page.locator('[data-answer=formula]').inputValue(),'');await fill(page,'formula','M/Mr*100')}
+      for(const token of ['×','N'])await page.locator(`[data-token="${token}"]`).click();await page.locator('[data-fraction=denominator]').click();await page.locator('[data-token=Mr]').click();
+      await check(page);await stage(page,6);assert.ok((await page.locator('#feedback').textContent()).includes('проценты'));
+      await page.locator('[data-fraction=suffix]').click();for(const token of ['×','100%'])await page.locator(`[data-token="${token}"]`).click();
+      await page.reload();await page.locator('#resume').click();assert.equal(await page.locator('[data-fraction=suffix]').inputValue(),'×100%');assert.equal(await page.locator('[data-fraction=numerator]').inputValue(),'Ar×N');assert.equal(await page.locator('[data-fraction=denominator]').inputValue(),'Mr');
+    }else{
+      assert.equal(await page.locator('[data-answer=formula]').inputValue(),'');assert.equal(await page.locator('.formula-preview').isVisible(),false);
+      await fill(page,'formula','M/Mr×100%');const preview=page.locator('.formula-preview');assert.equal(await preview.isVisible(),true);
+      assert.equal(await preview.locator('.written-numerator').textContent(),'M');assert.equal(await preview.locator('.written-denominator').textContent(),'Mr');assert.ok((await preview.textContent()).endsWith('×100%'));
+    }
+    assert.deepEqual((await state(page)).active.tasks[0].hints,hintsBefore);
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'конструктор и справочник помещаются на экране');
+    await page.screenshot({path:`${out}/${formula.replace(/[^\w]/g,'')}-formula-${help}.png`,fullPage:true});
     await check(page);await stage(page,7);await assertFractionTask(page,formula,target);assert.equal(await page.locator('[data-answer=expression]').inputValue(),'');assert.equal(await page.locator('[data-answer=percent]').inputValue(),'');
     await page.screenshot({path:`${out}/${formula.replace(/[^\w]/g,'')}-${help}.png`,fullPage:true});
     const mass=E[target].mass*p.counts[target];await fill(page,'expression',`${mass}/${p.mass}*100`);await fill(page,'percent',String(Math.round(mass/p.mass*1000)/10).replace('.',','));await check(page);
