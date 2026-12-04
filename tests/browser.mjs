@@ -12,6 +12,16 @@ async function state(page){return page.evaluate(key=>JSON.parse(localStorage.get
 async function stage(page,n){assert.equal((await state(page)).active.tasks[0].stage,n)}
 async function fill(page,k,v){await page.locator(`[data-answer="${k}"]`).fill(String(v))}
 async function check(page){await page.locator('#check').click()}
+async function assertFractionTask(page,formula,target){
+  const title=page.locator('.task-title h2');
+  const name=target==='Cl'?'хлора':'кислорода';
+  assert.equal(await title.textContent(),`Вычисли массовую долю ${name} (${target}) в веществе ${formula}`);
+  assert.equal(await page.locator('.fraction-goal').textContent(),`ω(${target}) = ? %`);
+  const background=await title.locator('.target-element').evaluate(e=>getComputedStyle(e).backgroundColor);
+  const expected=await page.evaluate(color=>{const el=document.createElement('span');el.style.backgroundColor=color;document.body.append(el);const result=getComputedStyle(el).backgroundColor;el.remove();return result},E[target].color);
+  assert.equal(background,expected);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'условие помещается на экране');
+}
 async function run(formula,help,viewport,topic='fraction'){
   const context=await browser.newContext({viewport,acceptDownloads:true});const page=await context.newPage();
   page.on('pageerror',e=>failures.push(e.message));const errors=[];page.on('response',r=>{if(r.status()>=400)errors.push(`${r.status()} ${r.url()}`)});
@@ -42,16 +52,16 @@ async function run(formula,help,viewport,topic='fraction'){
   if(formula==='H2SO4'){await fill(page,'totalExpr','100-2');await fill(page,'total',98);await check(page);await stage(page,4);assert.ok((await page.locator('#feedback').textContent()).includes('Выражение'))}
   await fill(page,'totalExpr',Object.entries(p.counts).map(([s,n])=>E[s].mass*n).join('+'));await fill(page,'total',p.mass);await check(page);
   if(topic==='fraction'){
-    await stage(page,5);const t=(await state(page)).active.tasks[0];assert.equal(t.target,target);
+    await stage(page,5);await assertFractionTask(page,formula,target);const t=(await state(page)).active.tasks[0];assert.equal(t.target,target);
     const wrong=t.parts.findIndex(p=>p.s!==target);await page.locator(`[data-select="${wrong}"]`).click();await check(page);await stage(page,5);assert.ok((await page.locator('#feedback').textContent()).includes('элемента'));await page.locator(`[data-select="${wrong}"]`).click();
     for(let j=0;j<t.parts.length;j++)if(t.parts[j].s===target)await page.locator(`[data-select="${j}"]`).click();
-    await check(page);await stage(page,6);
+    await check(page);await stage(page,6);await assertFractionTask(page,formula,target);
     if(help==='learning'){
       assert.equal(await page.locator('[data-fraction=numerator]').inputValue(),'');await page.locator('[data-fraction=numerator]').click();
       if(viewport.width>=600)await page.locator('[data-token=Ar]').dragTo(page.locator('[data-fraction=numerator]'));else await page.locator('[data-token=Ar]').click();
       for(const token of ['×','N','×','100%'])await page.locator(`[data-token="${token}"]`).click();await page.locator('[data-fraction=denominator]').click();await page.locator('[data-token=Mr]').click();
     }else{assert.equal(await page.locator('[data-answer=formula]').inputValue(),'');await fill(page,'formula','M/Mr*100')}
-    await check(page);await stage(page,7);assert.equal(await page.locator('[data-answer=expression]').inputValue(),'');assert.equal(await page.locator('[data-answer=percent]').inputValue(),'');
+    await check(page);await stage(page,7);await assertFractionTask(page,formula,target);assert.equal(await page.locator('[data-answer=expression]').inputValue(),'');assert.equal(await page.locator('[data-answer=percent]').inputValue(),'');
     await page.screenshot({path:`${out}/${formula.replace(/[^\w]/g,'')}-${help}.png`,fullPage:true});
     const mass=E[target].mass*p.counts[target];await fill(page,'expression',`${mass}/${p.mass}*100`);await fill(page,'percent',String(Math.round(mass/p.mass*1000)/10).replace('.',','));await check(page);
   }

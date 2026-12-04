@@ -1,6 +1,20 @@
 import {E,fmt,shortRows,series,groups,subgroup} from './elements.js';
-import {parse,formulaText,molecular} from './parser.js';
+import {parse,formulaHTML,formulaText,molecular} from './parser.js';
 export const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Russian genitive for the element named in the task condition.
+function elementGenitive(symbol){
+  const name=E[symbol].name.toLocaleLowerCase('ru-RU');
+  if(symbol==='Cu')return 'меди';
+  if(symbol==='Hg')return 'ртути';
+  if(/[йь]$/.test(name))return name.slice(0,-1)+'я';
+  if(name.endsWith('а'))return name.slice(0,-1)+'ы';
+  if(name.endsWith('о'))return name.slice(0,-1)+'а';
+  return name+'а';
+}
+export function fractionTaskHeading(t){
+  const element=E[t.target];
+  return `Вычисли массовую долю <span class="target-element" style="--target-color:${element.color};--target-ink:${element.dark?'#fff':'#20304a'}">${esc(elementGenitive(t.target))} (${esc(t.target)})</span> в веществе <span class="task-substance">${formulaHTML(esc(t.formula))}</span>`;
+}
 const last=(t,n)=>t.attempts.filter(a=>a.stage===n&&a.ok).at(-1)?.values;
 export const solutionText=t=>{const p=parse(t.formula),terms=Object.entries(p.counts).map(([s,n])=>`${fmt(E[s].mass)} × ${n}`).join(' + ');return `${molecular(t.formula)?'Mr':'Относительная формульная масса'}(${formulaText(t.formula)}) = ${terms} = ${fmt(p.mass)}${t.target?`; ω(${t.target}) = ${fmt(E[t.target].mass)} × ${p.counts[t.target]} / ${fmt(p.mass)} × 100% = ${fmt(Math.round(E[t.target].mass*p.counts[t.target]/p.mass*1000)/10)}%`:''}`;};
 function cell(s,sg=''){const e=E[s];return `<button class="element" style="--tint:${e.color}" data-element="${s}" aria-label="${e.name}, номер ${e.z}, Ar ${fmt(e.mass)}, подгруппа ${sg}"><small>${e.z} <i>${sg}</i></small><b>${s}</b><span>${e.name}</span><strong>${fmt(e.mass)}</strong></button>`;}
